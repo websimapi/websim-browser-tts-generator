@@ -60,13 +60,19 @@ export class UIManager {
   }
 
   updateVoiceList(voices) {
-    this.elements.voice.innerHTML = voices
-      .map((voice, index) => `
-        <option value="${index}">
-          ${voice.name} (${voice.lang})
-        </option>
-      `)
-      .join('');
+    // Clear existing options
+    this.elements.voice.innerHTML = '';
+    
+    // Get voices based on current engine
+    const availableVoices = this.ttsManager.getVoices();
+    
+    // Add voices to select element
+    availableVoices.forEach((voice, index) => {
+      const option = document.createElement('option');
+      option.value = index;
+      option.textContent = `${voice.name} (${voice.lang})${voice.neural ? ' - Neural' : voice.custom ? ' - Custom' : ''}`;
+      this.elements.voice.appendChild(option);
+    });
   }
 
   getSettings() {
@@ -89,10 +95,18 @@ export class UIManager {
 
     try {
       const utterance = await this.ttsManager.createUtterance(settings.text, settings);
-      await this.ttsManager.speak(utterance);
-      this.statusCallback('Speaking...');
+      
+      if (this.ttsManager.currentEngine === 'browser') {
+        await this.ttsManager.speak(utterance);
+        this.statusCallback('Speaking...');
+      } else {
+        this.statusCallback('Processing with neural/custom model...');
+        await this.ttsManager.synthesizeWithNeuralModel(settings.text, settings);
+        this.statusCallback('Speech complete!');
+      }
     } catch (error) {
       this.statusCallback('Error while speaking: ' + error.message);
+      console.error('Speaking error:', error);
     }
   }
 
