@@ -11,7 +11,8 @@ export class UIManager {
   initializeElements() {
     this.elements = {
       text: document.getElementById('text'),
-      voice: document.getElementById('voice'),
+      voiceSearch: document.getElementById('voice-search'),
+      voiceList: document.getElementById('voice-list'),
       rate: document.getElementById('rate'),
       rateValue: document.getElementById('rate-value'),
       pitch: document.getElementById('pitch'),
@@ -22,7 +23,8 @@ export class UIManager {
       pause: document.getElementById('pause'),
       resume: document.getElementById('resume'),
       stop: document.getElementById('stop'),
-      download: document.getElementById('download')
+      download: document.getElementById('download'),
+      previewVoice: document.getElementById('preview-voice')
     };
   }
 
@@ -33,6 +35,12 @@ export class UIManager {
     this.elements.resume.addEventListener('click', () => this.ttsManager.resume());
     this.elements.stop.addEventListener('click', () => this.ttsManager.stop());
     this.elements.download.addEventListener('click', () => this.handleDownload());
+    this.elements.previewVoice.addEventListener('click', () => this.previewSelectedVoice());
+
+    // Voice search
+    this.elements.voiceSearch.addEventListener('input', (e) => {
+      this.filterVoices(e.target.value);
+    });
 
     // Range input updates
     this.elements.rate.addEventListener('input', (e) => {
@@ -49,19 +57,95 @@ export class UIManager {
   }
 
   updateVoiceList(voices) {
-    this.elements.voice.innerHTML = voices
-      .map((voice, index) => `
-        <option value="${index}">
-          ${voice.name} (${voice.lang})
-        </option>
-      `)
-      .join('');
+    // Group voices by service first, then by language
+    const voicesByService = voices.reduce((acc, voice) => {
+      const service = voice.service || 'system';
+      if (!acc[service]) {
+        acc[service] = {};
+      }
+      const lang = voice.lang.split('-')[0];
+      if (!acc[service][lang]) {
+        acc[service][lang] = [];
+      }
+      acc[service][lang].push(voice);
+      return acc;
+    }, {});
+
+    // Create voice list HTML with service and language grouping
+    this.elements.voiceList.innerHTML = Object.entries(voicesByService)
+      .map(([service, languages]) => `
+        <optgroup label="${this.getServiceName(service)}">
+          ${Object.entries(languages)
+            .sort(([langA], [langB]) => langA.localeCompare(langB))
+            .map(([lang, langVoices]) => `
+              <optgroup label="${this.getLanguageName(lang)}">
+                ${langVoices.map(voice => `
+                  <option value="${voice.name}" 
+                          data-lang="${voice.lang}"
+                          data-service="${service}"
+                          ${voice.default ? 'selected' : ''}>
+                    ${voice.name} ${voice.default ? '(Default)' : ''}
+                  </option>
+                `).join('')}
+              </optgroup>
+            `).join('')}
+        </optgroup>
+      `).join('');
+  }
+
+  getServiceName(service) {
+    const serviceNames = {
+      'system': 'System Voices',
+      'polly': 'Amazon Polly',
+      'google': 'Google Cloud TTS',
+      'azure': 'Microsoft Azure'
+    };
+    return serviceNames[service] || service;
+  }
+
+  getLanguageName(langCode) {
+    try {
+      return new Intl.DisplayNames(['en'], { type: 'language' }).of(langCode);
+    } catch (e) {
+      return langCode;
+    }
+  }
+
+  filterVoices(searchTerm) {
+    const options = this.elements.voiceList.getElementsByTagName('option');
+    const groups = this.elements.voiceList.getElementsByTagName('optgroup');
+    
+    searchTerm = searchTerm.toLowerCase();
+
+    for (let option of options) {
+      const voiceName = option.textContent.toLowerCase();
+      const voiceLang = option.dataset.lang.toLowerCase();
+      const matches = voiceName.includes(searchTerm) || voiceLang.includes(searchTerm);
+      option.style.display = matches ? '' : 'none';
+    }
+
+    // Hide empty optgroups
+    for (let group of groups) {
+      const visibleOptions = Array.from(group.getElementsByTagName('option'))
+        .filter(opt => opt.style.display !== 'none');
+      group.style.display = visibleOptions.length ? '' : 'none';
+    }
+  }
+
+  previewSelectedVoice() {
+    const selectedOption = this.elements.voiceList.selectedOptions[0];
+    if (!selectedOption) return;
+
+    const previewText = "Hello! This is a preview of my voice.";
+    const settings = this.getSettings();
+    const utterance = this.ttsManager.createUtterance(previewText, settings);
+    this.ttsManager.speak(utterance);
   }
 
   getSettings() {
     return {
       text: this.elements.text.value,
-      voice: this.ttsManager.getVoices()[this.elements.voice.value],
+      voice: this.ttsManager.getVoiceByName(this.elements.voiceList.value),
       rate: parseFloat(this.elements.rate.value),
       pitch: parseFloat(this.elements.pitch.value),
       volume: parseFloat(this.elements.volume.value)
