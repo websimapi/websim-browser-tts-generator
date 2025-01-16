@@ -4,12 +4,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Advanced TTS Generator</title>
   <link rel="stylesheet" href="styles.css">
-  <!-- Add TensorFlow.js -->
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
-  <!-- Add ONNX Runtime -->
-  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
-  <!-- Add ML5.js for easier TF.js usage -->
-  <script src="https://unpkg.com/ml5@latest/dist/ml5.min.js"></script>
 </head>
 <body>
   <div class="container">
@@ -26,8 +20,8 @@
           <label for="engine">Speech Engine:</label>
           <select id="engine">
             <option value="browser">Browser TTS</option>
-            <option value="neural">Neural TTS</option>
-            <option value="custom">Custom Model</option>
+            <option value="neural">Neural TTS (Simple)</option>
+            <option value="custom">Custom Model (Simple)</option>
           </select>
         </div>
 
@@ -63,7 +57,7 @@
       <div class="model-controls">
         <div class="input-group" id="custom-model-upload" style="display: none;">
           <label for="model-file">Upload Custom Model:</label>
-          <input type="file" id="model-file" accept=".onnx,.json">
+          <input type="file" id="model-file" accept=".json,.bin">
         </div>
       </div>
 
