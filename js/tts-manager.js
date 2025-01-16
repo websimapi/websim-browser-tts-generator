@@ -154,30 +154,29 @@ export class TTSManager {
   }
 
   createUtterance(text, options = {}) {
-    const selectedVoice = options.voice;
+    const selectedVoice = options.voice || this.voices[0]; // Fallback to first available voice
     
-    // If it's a system voice, use regular speech synthesis
+    this.utterance = new SpeechSynthesisUtterance(text);
+    
+    // If it's a system voice, use it directly
     if (selectedVoice.service === 'system') {
-      this.utterance = new SpeechSynthesisUtterance(text);
       this.utterance.voice = selectedVoice;
-      this.utterance.rate = options.rate || 1;
-      this.utterance.pitch = options.pitch || 1;
-      this.utterance.volume = options.volume || 1;
-      return this.utterance;
+    } else {
+      // For custom service voices, find a similar system voice as fallback
+      const systemVoices = this.synth.getVoices();
+      const fallbackVoice = systemVoices.find(v => 
+        v.lang === selectedVoice.lang && 
+        v.name.toLowerCase().includes(selectedVoice.gender || '')
+      ) || systemVoices[0]; // Fallback to first system voice if no match
+      
+      this.utterance.voice = fallbackVoice;
     }
     
-    // For custom service voices, create a mock utterance
-    // In a real implementation, this would connect to the respective cloud services
-    this.utterance = new SpeechSynthesisUtterance(text);
-    // Use a similar-sounding system voice as fallback
-    const fallbackVoice = this.synth.getVoices().find(v => 
-      v.lang === selectedVoice.lang && 
-      v.name.toLowerCase().includes(selectedVoice.gender)
-    );
-    this.utterance.voice = fallbackVoice;
+    // Set other properties with fallback values
     this.utterance.rate = options.rate || 1;
     this.utterance.pitch = options.pitch || 1;
     this.utterance.volume = options.volume || 1;
+    this.utterance.lang = selectedVoice.lang || 'en-US';
     
     return this.utterance;
   }

@@ -135,21 +135,32 @@ export class UIManager {
 
   previewSelectedVoice() {
     const selectedOption = this.elements.voiceList.selectedOptions[0];
-    if (!selectedOption) return;
+    if (!selectedOption) {
+      this.statusCallback('Please select a voice first');
+      return;
+    }
 
     const previewText = "Hello! This is a preview of my voice.";
     const settings = this.getSettings();
-    const utterance = this.ttsManager.createUtterance(previewText, settings);
-    this.ttsManager.speak(utterance);
+    
+    try {
+      const utterance = this.ttsManager.createUtterance(previewText, settings);
+      this.ttsManager.speak(utterance);
+      this.statusCallback('Playing voice preview...');
+    } catch (error) {
+      this.statusCallback('Error previewing voice: ' + error.message);
+    }
   }
 
   getSettings() {
+    const selectedVoice = this.ttsManager.getVoiceByName(this.elements.voiceList.value);
+    
     return {
       text: this.elements.text.value,
-      voice: this.ttsManager.getVoiceByName(this.elements.voiceList.value),
-      rate: parseFloat(this.elements.rate.value),
-      pitch: parseFloat(this.elements.pitch.value),
-      volume: parseFloat(this.elements.volume.value)
+      voice: selectedVoice, // This might be undefined, but createUtterance handles that
+      rate: parseFloat(this.elements.rate.value) || 1,
+      pitch: parseFloat(this.elements.pitch.value) || 1,
+      volume: parseFloat(this.elements.volume.value) || 1
     };
   }
 
