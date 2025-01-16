@@ -109,66 +109,34 @@ button:disabled {
   font-weight: 500;
 }
 
-.voice-selection {
-  margin-bottom: 1.5rem;
-}
-
-.voice-search {
-  width: 100%;
-  padding: 0.5rem;
-  margin-bottom: 0.5rem;
+.model-controls {
+  margin-top: 1rem;
+  padding: 1rem;
   border: 1px solid #ddd;
   border-radius: var(--border-radius);
 }
 
-#voice-list {
+#progress-container {
   width: 100%;
-  max-height: 300px;
-  padding: 0.5rem;
-  overflow-y: auto;
+  height: 20px;
+  background-color: #f0f0f0;
+  border-radius: 10px;
+  margin-top: 1rem;
+  overflow: hidden;
 }
 
-#voice-list optgroup {
-  font-weight: bold;
-  color: var(--primary-color);
-  margin-top: 0.5rem;
-}
-
-#voice-list optgroup optgroup {
-  margin-left: 1rem;
-  color: var(--secondary-color);
-}
-
-#voice-list option {
-  padding: 0.3rem;
-  margin-left: 2rem;
-}
-
-.service-badge {
-  font-size: 0.8em;
-  padding: 0.2em 0.4em;
-  border-radius: 3px;
-  margin-left: 0.5em;
+#progress-bar {
+  width: 0%;
+  height: 100%;
   background-color: var(--primary-color);
-  color: white;
+  transition: width 0.3s ease;
 }
 
-/* Service-specific styling */
-[data-service="polly"] {
-  color: #ff9900;
-}
-
-[data-service="google"] {
-  color: #4285f4;
-}
-
-[data-service="azure"] {
-  color: #00a2ed;
-}
-
-.preview-voice {
-  margin-top: 0.5rem;
-  background-color: var(--secondary-color);
+.advanced-options {
+  margin-top: 1rem;
+  padding: 1rem;
+  background-color: #f8f8f8;
+  border-radius: var(--border-radius);
 }
 
 @media (max-width: 600px) {

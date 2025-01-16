@@ -11,8 +11,7 @@ export class UIManager {
   initializeElements() {
     this.elements = {
       text: document.getElementById('text'),
-      voiceSearch: document.getElementById('voice-search'),
-      voiceList: document.getElementById('voice-list'),
+      voice: document.getElementById('voice'),
       rate: document.getElementById('rate'),
       rateValue: document.getElementById('rate-value'),
       pitch: document.getElementById('pitch'),
@@ -24,7 +23,10 @@ export class UIManager {
       resume: document.getElementById('resume'),
       stop: document.getElementById('stop'),
       download: document.getElementById('download'),
-      previewVoice: document.getElementById('preview-voice')
+      engine: document.getElementById('engine'),
+      language: document.getElementById('language'),
+      modelFile: document.getElementById('model-file'),
+      customModelUpload: document.getElementById('custom-model-upload')
     };
   }
 
@@ -35,12 +37,6 @@ export class UIManager {
     this.elements.resume.addEventListener('click', () => this.ttsManager.resume());
     this.elements.stop.addEventListener('click', () => this.ttsManager.stop());
     this.elements.download.addEventListener('click', () => this.handleDownload());
-    this.elements.previewVoice.addEventListener('click', () => this.previewSelectedVoice());
-
-    // Voice search
-    this.elements.voiceSearch.addEventListener('input', (e) => {
-      this.filterVoices(e.target.value);
-    });
 
     // Range input updates
     this.elements.rate.addEventListener('input', (e) => {
@@ -54,113 +50,32 @@ export class UIManager {
     this.elements.volume.addEventListener('input', (e) => {
       this.elements.volumeValue.textContent = e.target.value;
     });
+
+    // Add new event listeners
+    this.elements.engine.addEventListener('change', () => this.handleEngineChange());
+    this.elements.modelFile.addEventListener('change', (e) => this.handleModelUpload(e));
+    
+    // Initialize language select
+    this.updateLanguageList();
   }
 
   updateVoiceList(voices) {
-    // Group voices by service first, then by language
-    const voicesByService = voices.reduce((acc, voice) => {
-      const service = voice.service || 'system';
-      if (!acc[service]) {
-        acc[service] = {};
-      }
-      // Safely handle missing lang property
-      const lang = (voice.lang || 'unknown').split('-')[0];
-      if (!acc[service][lang]) {
-        acc[service][lang] = [];
-      }
-      acc[service][lang].push(voice);
-      return acc;
-    }, {});
-
-    // Create voice list HTML with service and language grouping
-    this.elements.voiceList.innerHTML = Object.entries(voicesByService)
-      .map(([service, languages]) => `
-        <optgroup label="${this.getServiceName(service)}">
-          ${Object.entries(languages)
-            .sort(([langA], [langB]) => langA.localeCompare(langB))
-            .map(([lang, langVoices]) => `
-              <optgroup label="${this.getLanguageName(lang)}">
-                ${langVoices.map(voice => `
-                  <option value="${voice.name}" 
-                          data-lang="${voice.lang || 'unknown'}"
-                          data-service="${service}"
-                          ${voice.default ? 'selected' : ''}>
-                    ${voice.name} ${voice.default ? '(Default)' : ''}
-                  </option>
-                `).join('')}
-              </optgroup>
-            `).join('')}
-        </optgroup>
-      `).join('');
-  }
-
-  getServiceName(service) {
-    const serviceNames = {
-      'system': 'System Voices',
-      'polly': 'Amazon Polly',
-      'google': 'Google Cloud TTS',
-      'azure': 'Microsoft Azure'
-    };
-    return serviceNames[service] || service;
-  }
-
-  getLanguageName(langCode) {
-    try {
-      return new Intl.DisplayNames(['en'], { type: 'language' }).of(langCode);
-    } catch (e) {
-      return langCode;
-    }
-  }
-
-  filterVoices(searchTerm) {
-    const options = this.elements.voiceList.getElementsByTagName('option');
-    const groups = this.elements.voiceList.getElementsByTagName('optgroup');
-    
-    searchTerm = searchTerm.toLowerCase();
-
-    for (let option of options) {
-      const voiceName = option.textContent.toLowerCase();
-      const voiceLang = option.dataset.lang.toLowerCase();
-      const matches = voiceName.includes(searchTerm) || voiceLang.includes(searchTerm);
-      option.style.display = matches ? '' : 'none';
-    }
-
-    // Hide empty optgroups
-    for (let group of groups) {
-      const visibleOptions = Array.from(group.getElementsByTagName('option'))
-        .filter(opt => opt.style.display !== 'none');
-      group.style.display = visibleOptions.length ? '' : 'none';
-    }
-  }
-
-  previewSelectedVoice() {
-    const selectedOption = this.elements.voiceList.selectedOptions[0];
-    if (!selectedOption) {
-      this.statusCallback('Please select a voice first');
-      return;
-    }
-
-    const previewText = "Hello! This is a preview of my voice.";
-    const settings = this.getSettings();
-    
-    try {
-      const utterance = this.ttsManager.createUtterance(previewText, settings);
-      this.ttsManager.speak(utterance);
-      this.statusCallback('Playing voice preview...');
-    } catch (error) {
-      this.statusCallback('Error previewing voice: ' + error.message);
-    }
+    this.elements.voice.innerHTML = voices
+      .map((voice, index) => `
+        <option value="${index}">
+          ${voice.name} (${voice.lang})
+        </option>
+      `)
+      .join('');
   }
 
   getSettings() {
-    const selectedVoice = this.ttsManager.getVoiceByName(this.elements.voiceList.value);
-    
     return {
       text: this.elements.text.value,
-      voice: selectedVoice, // This might be undefined, but createUtterance handles that
-      rate: parseFloat(this.elements.rate.value) || 1,
-      pitch: parseFloat(this.elements.pitch.value) || 1,
-      volume: parseFloat(this.elements.volume.value) || 1
+      voice: this.ttsManager.getVoices()[this.elements.voice.value],
+      rate: parseFloat(this.elements.rate.value),
+      pitch: parseFloat(this.elements.pitch.value),
+      volume: parseFloat(this.elements.volume.value)
     };
   }
 
@@ -205,5 +120,45 @@ export class UIManager {
     } catch (error) {
       this.statusCallback('Error preparing download: ' + error.message);
     }
+  }
+
+  handleEngineChange() {
+    const engine = this.elements.engine.value;
+    this.ttsManager.setEngine(engine);
+    
+    // Show/hide custom model upload
+    this.elements.customModelUpload.style.display = 
+      engine === 'custom' ? 'block' : 'none';
+    
+    // Update voice list based on engine
+    this.updateVoiceList(this.ttsManager.getVoices());
+  }
+
+  async handleModelUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    
+    this.statusCallback('Loading custom model...');
+    const success = await this.ttsManager.loadCustomModel(file);
+    
+    if (success) {
+      this.statusCallback('Custom model loaded successfully!');
+    } else {
+      this.statusCallback('Failed to load custom model');
+    }
+  }
+
+  updateLanguageList() {
+    const languages = new Set(
+      this.ttsManager.getVoices().map(voice => voice.lang)
+    );
+    
+    this.elements.language.innerHTML = Array.from(languages)
+      .map(lang => `
+        <option value="${lang}">
+          ${new Intl.DisplayNames(['en'], {type: 'language'}).of(lang.split('-')[0])}
+        </option>
+      `)
+      .join('');
   }
 }

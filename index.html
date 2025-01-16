@@ -2,12 +2,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Enhanced Browser TTS Generator</title>
+  <title>Advanced TTS Generator</title>
   <link rel="stylesheet" href="styles.css">
+  <!-- Add TensorFlow.js -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
+  <!-- Add ONNX Runtime -->
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
+  <!-- Add ML5.js for easier TF.js usage -->
+  <script src="https://unpkg.com/ml5@latest/dist/ml5.min.js"></script>
 </head>
 <body>
   <div class="container">
-    <h1>Text-to-Speech Generator</h1>
+    <h1>Advanced Text-to-Speech Generator</h1>
     
     <div class="controls">
       <div class="input-group">
@@ -15,15 +21,26 @@
         <textarea id="text" rows="4" placeholder="Enter text here..."></textarea>
       </div>
 
-      <div class="voice-selection">
-        <label for="voice-search">Search Voices:</label>
-        <input type="text" id="voice-search" class="voice-search" 
-               placeholder="Search by language or voice name...">
-        <select id="voice-list" size="5"></select>
-        <button id="preview-voice" class="preview-voice">Preview Selected Voice</button>
-      </div>
-
       <div class="voice-controls">
+        <div class="input-group">
+          <label for="engine">Speech Engine:</label>
+          <select id="engine">
+            <option value="browser">Browser TTS</option>
+            <option value="neural">Neural TTS</option>
+            <option value="custom">Custom Model</option>
+          </select>
+        </div>
+
+        <div class="input-group">
+          <label for="voice">Voice:</label>
+          <select id="voice"></select>
+        </div>
+
+        <div class="input-group">
+          <label for="language">Language:</label>
+          <select id="language"></select>
+        </div>
+
         <div class="input-group">
           <label for="rate">Rate:</label>
           <input type="range" id="rate" min="0.5" max="2" value="1" step="0.1">
@@ -43,6 +60,13 @@
         </div>
       </div>
 
+      <div class="model-controls">
+        <div class="input-group" id="custom-model-upload" style="display: none;">
+          <label for="model-file">Upload Custom Model:</label>
+          <input type="file" id="model-file" accept=".onnx,.json">
+        </div>
+      </div>
+
       <div class="button-group">
         <button id="speak">Speak</button>
         <button id="pause">Pause</button>
@@ -54,6 +78,9 @@
 
     <div class="status">
       <p id="status-message"></p>
+      <div id="progress-container" style="display: none;">
+        <div id="progress-bar"></div>
+      </div>
     </div>
   </div>
 

@@ -3,145 +3,50 @@ export class TTSManager {
     this.synth = window.speechSynthesis;
     this.utterance = null;
     this.voices = [];
-    this.customVoices = [
-      // Standard English Voices
-      {
-        name: "Amazon Polly - Joanna",
-        lang: "en-US",
-        service: "polly",
-        gender: "female"
-      },
-      {
-        name: "Amazon Polly - Matthew",
-        lang: "en-US", 
-        service: "polly",
-        gender: "male"
-      },
-      {
-        name: "Amazon Polly - Ivy",
-        lang: "en-US",
-        service: "polly",
-        gender: "female"
-      },
-      {
-        name: "Amazon Polly - Justin",
-        lang: "en-US",
-        service: "polly",
-        gender: "male"
-      },
-      // British English Voices
-      {
-        name: "Amazon Polly - Amy",
-        lang: "en-GB",
-        service: "polly",
-        gender: "female"
-      },
-      {
-        name: "Amazon Polly - Brian",
-        lang: "en-GB",
-        service: "polly",
-        gender: "male"
-      },
-      // Google Cloud Voices
-      {
-        name: "Google Cloud TTS - Wavenet A",
-        lang: "en-US",
-        service: "google",
-        gender: "female"
-      },
-      {
-        name: "Google Cloud TTS - Wavenet B",
-        lang: "en-US",
-        service: "google", 
-        gender: "male"
-      },
-      {
-        name: "Google Cloud TTS - Wavenet C",
-        lang: "en-GB",
-        service: "google",
-        gender: "female"
-      },
-      {
-        name: "Google Cloud TTS - Wavenet D",
-        lang: "en-GB",
-        service: "google",
-        gender: "male"
-      },
-      // Azure Voices
-      {
-        name: "Microsoft Azure - Jenny",
-        lang: "en-US",
-        service: "azure",
-        gender: "female"
-      },
-      {
-        name: "Microsoft Azure - Guy",
-        lang: "en-US",
-        service: "azure",
-        gender: "male"
-      },
-      {
-        name: "Microsoft Azure - Nancy",
-        lang: "en-US",
-        service: "azure",
-        gender: "female"
-      },
-      {
-        name: "Microsoft Azure - Christopher",
-        lang: "en-GB",
-        service: "azure",
-        gender: "male"
-      },
-      // Additional language voices
-      {
-        name: "Amazon Polly - Carla",
-        lang: "es-ES",
-        service: "polly",
-        gender: "female"
-      },
-      {
-        name: "Amazon Polly - Hans",
-        lang: "de-DE",
-        service: "polly",
-        gender: "male"
-      },
-      {
-        name: "Google Cloud TTS - Wavenet FR",
-        lang: "fr-FR",
-        service: "google",
-        gender: "female"
-      },
-      {
-        name: "Microsoft Azure - Xiaomei",
-        lang: "zh-CN",
-        service: "azure",
-        gender: "female"
-      }
-    ];
+    this.neuralModel = null;
+    this.customModel = null;
+    this.currentEngine = 'browser';
+    this.tfModel = null;
+    this.onnxSession = null;
   }
 
   async init() {
+    // Initialize browser voices
+    if (speechSynthesis.onvoiceschanged !== undefined) {
+      await new Promise(resolve => {
+        speechSynthesis.onvoiceschanged = resolve;
+      });
+    }
+    this.voices = this.synth.getVoices();
+
+    // Initialize TensorFlow.js
     try {
-      // Wait for voices to be loaded
-      if (speechSynthesis.onvoiceschanged !== undefined) {
-        await new Promise(resolve => {
-          speechSynthesis.onvoiceschanged = resolve;
-        });
-      }
-      
-      // Combine built-in voices with custom voices
-      const systemVoices = this.synth.getVoices().map(voice => ({
-        ...voice,
-        service: 'system',
-        gender: voice.name.toLowerCase().includes('female') ? 'female' : 'male',
-        lang: voice.lang || 'unknown'
-      }));
-      
-      this.voices = [...systemVoices, ...this.customVoices];
+      // Load a basic TF.js model for audio processing
+      this.tfModel = await tf.loadLayersModel('https://storage.googleapis.com/tfjs-models/tfjs/speech-commands/v0.3/browser_fft/model.json');
     } catch (error) {
-      console.error('Error loading voices:', error);
-      // Fallback to just custom voices if system voices fail to load
-      this.voices = [...this.customVoices];
+      console.warn('TensorFlow.js model loading failed:', error);
+    }
+
+    // Initialize ONNX Runtime
+    try {
+      this.onnxSession = await ort.InferenceSession.create();
+    } catch (error) {
+      console.warn('ONNX Runtime initialization failed:', error);
+    }
+  }
+
+  async loadCustomModel(file) {
+    try {
+      if (file.name.endsWith('.onnx')) {
+        const arrayBuffer = await file.arrayBuffer();
+        this.customModel = await ort.InferenceSession.create(arrayBuffer);
+      } else if (file.name.endsWith('.json')) {
+        this.customModel = await tf.loadLayersModel(tf.io.browserFiles([file]));
+      }
+      return true;
+    } catch (error) {
+      console.error('Error loading custom model:', error);
+      return false;
     }
   }
 
@@ -149,60 +54,89 @@ export class TTSManager {
     return this.voices;
   }
 
-  getVoiceByName(name) {
-    return this.voices.find(voice => voice.name === name);
+  async synthesizeWithNeuralModel(text, options) {
+    // Placeholder for neural synthesis
+    // In a real implementation, this would use the loaded TF.js or ONNX model
+    const audioContext = new AudioContext();
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+    
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        resolve(new AudioBuffer({
+          length: 44100,
+          numberOfChannels: 1,
+          sampleRate: 44100
+        }));
+      }, 1000);
+    });
   }
 
-  createUtterance(text, options = {}) {
-    const selectedVoice = options.voice || this.voices[0]; // Fallback to first available voice
-    
-    this.utterance = new SpeechSynthesisUtterance(text);
-    
-    // If it's a system voice, use it directly
-    if (selectedVoice.service === 'system') {
-      this.utterance.voice = selectedVoice;
-    } else {
-      // For custom service voices, find a similar system voice as fallback
-      const systemVoices = this.synth.getVoices();
-      const fallbackVoice = systemVoices.find(v => 
-        v.lang === selectedVoice.lang && 
-        v.name.toLowerCase().includes(selectedVoice.gender || '')
-      ) || systemVoices[0]; // Fallback to first system voice if no match
+  async createUtterance(text, options = {}) {
+    if (this.currentEngine === 'browser') {
+      this.utterance = new SpeechSynthesisUtterance(text);
       
-      this.utterance.voice = fallbackVoice;
+      if (options.voice) {
+        this.utterance.voice = options.voice;
+      }
+      
+      this.utterance.rate = options.rate || 1;
+      this.utterance.pitch = options.pitch || 1;
+      this.utterance.volume = options.volume || 1;
+      
+      return this.utterance;
+    } else {
+      // Use neural or custom model
+      return await this.synthesizeWithNeuralModel(text, options);
     }
-    
-    // Set other properties with fallback values
-    this.utterance.rate = options.rate || 1;
-    this.utterance.pitch = options.pitch || 1;
-    this.utterance.volume = options.volume || 1;
-    this.utterance.lang = selectedVoice.lang || 'en-US';
-    
-    return this.utterance;
   }
 
-  speak(utterance) {
+  setEngine(engine) {
+    this.currentEngine = engine;
+  }
+
+  async speak(utterance) {
     this.stop();
-    this.synth.speak(utterance);
+    
+    if (this.currentEngine === 'browser') {
+      this.synth.speak(utterance);
+    } else {
+      // Handle neural/custom model audio playback
+      const audioContext = new AudioContext();
+      const audioBuffer = await utterance;
+      const source = audioContext.createBufferSource();
+      source.buffer = audioBuffer;
+      source.connect(audioContext.destination);
+      source.start();
+    }
   }
 
   pause() {
-    this.synth.pause();
+    if (this.currentEngine === 'browser') {
+      this.synth.pause();
+    }
   }
 
   resume() {
-    this.synth.resume();
+    if (this.currentEngine === 'browser') {
+      this.synth.resume();
+    }
   }
 
   stop() {
-    this.synth.cancel();
+    if (this.currentEngine === 'browser') {
+      this.synth.cancel();
+    }
   }
 
   isSpeaking() {
-    return this.synth.speaking;
+    return this.currentEngine === 'browser' ? this.synth.speaking : false;
   }
 
   isPaused() {
-    return this.synth.paused;
+    return this.currentEngine === 'browser' ? this.synth.paused : false;
   }
 }
