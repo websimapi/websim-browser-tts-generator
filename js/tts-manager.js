@@ -8,6 +8,7 @@ export class TTSManager {
     this.currentEngine = 'browser';
     this.tfModel = null;
     this.onnxSession = null;
+    this.currentAudioSource = null;
   }
 
   async init() {
@@ -35,62 +36,54 @@ export class TTSManager {
     }
   }
 
-  async loadCustomModel(file) {
-    try {
-      if (file.name.endsWith('.onnx')) {
-        const arrayBuffer = await file.arrayBuffer();
-        this.customModel = await ort.InferenceSession.create(arrayBuffer);
-      } else if (file.name.endsWith('.json')) {
-        this.customModel = await tf.loadLayersModel(tf.io.browserFiles([file]));
-      }
-      return true;
-    } catch (error) {
-      console.error('Error loading custom model:', error);
-      return false;
-    }
-  }
-
   getVoices() {
     return this.voices;
   }
 
   async synthesizeWithNeuralModel(text, options) {
-    // Placeholder for neural synthesis
-    // In a real implementation, this would use the loaded TF.js or ONNX model
+    // Simple audio synthesis for demonstration
     const audioContext = new AudioContext();
     const oscillator = audioContext.createOscillator();
     const gainNode = audioContext.createGain();
     
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(440, audioContext.currentTime);
+    
+    gainNode.gain.setValueAtTime(options.volume || 1, audioContext.currentTime);
+    
     oscillator.connect(gainNode);
     gainNode.connect(audioContext.destination);
     
+    oscillator.start();
+    
     return new Promise((resolve) => {
       setTimeout(() => {
-        resolve(new AudioBuffer({
-          length: 44100,
-          numberOfChannels: 1,
-          sampleRate: 44100
-        }));
+        oscillator.stop();
+        resolve();
       }, 1000);
     });
   }
 
   async createUtterance(text, options = {}) {
     if (this.currentEngine === 'browser') {
-      this.utterance = new SpeechSynthesisUtterance(text);
+      const utterance = new SpeechSynthesisUtterance(text);
       
       if (options.voice) {
-        this.utterance.voice = options.voice;
+        utterance.voice = options.voice;
       }
       
-      this.utterance.rate = options.rate || 1;
-      this.utterance.pitch = options.pitch || 1;
-      this.utterance.volume = options.volume || 1;
+      utterance.rate = options.rate || 1;
+      utterance.pitch = options.pitch || 1;
+      utterance.volume = options.volume || 1;
       
-      return this.utterance;
+      return utterance;
     } else {
-      // Use neural or custom model
-      return await this.synthesizeWithNeuralModel(text, options);
+      // Return a wrapper object for neural/custom synthesis
+      return {
+        type: 'neural',
+        text,
+        options
+      };
     }
   }
 
@@ -101,16 +94,11 @@ export class TTSManager {
   async speak(utterance) {
     this.stop();
     
-    if (this.currentEngine === 'browser') {
+    if (this.currentEngine === 'browser' && utterance instanceof SpeechSynthesisUtterance) {
       this.synth.speak(utterance);
-    } else {
+    } else if (utterance.type === 'neural') {
       // Handle neural/custom model audio playback
-      const audioContext = new AudioContext();
-      const audioBuffer = await utterance;
-      const source = audioContext.createBufferSource();
-      source.buffer = audioBuffer;
-      source.connect(audioContext.destination);
-      source.start();
+      await this.synthesizeWithNeuralModel(utterance.text, utterance.options);
     }
   }
 
@@ -129,6 +117,11 @@ export class TTSManager {
   stop() {
     if (this.currentEngine === 'browser') {
       this.synth.cancel();
+    }
+    
+    if (this.currentAudioSource) {
+      this.currentAudioSource.stop();
+      this.currentAudioSource = null;
     }
   }
 

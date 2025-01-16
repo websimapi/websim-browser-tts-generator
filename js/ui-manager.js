@@ -79,7 +79,7 @@ export class UIManager {
     };
   }
 
-  handleSpeak() {
+  async handleSpeak() {
     const settings = this.getSettings();
     
     if (!settings.text) {
@@ -87,9 +87,13 @@ export class UIManager {
       return;
     }
 
-    const utterance = this.ttsManager.createUtterance(settings.text, settings);
-    this.ttsManager.speak(utterance);
-    this.statusCallback('Speaking...');
+    try {
+      const utterance = await this.ttsManager.createUtterance(settings.text, settings);
+      await this.ttsManager.speak(utterance);
+      this.statusCallback('Speaking...');
+    } catch (error) {
+      this.statusCallback('Error while speaking: ' + error.message);
+    }
   }
 
   async handleDownload() {
@@ -103,20 +107,36 @@ export class UIManager {
     this.statusCallback('Preparing download...');
     
     try {
-      // Create audio element to capture speech
-      const audio = new Audio();
-      const utterance = this.ttsManager.createUtterance(settings.text, settings);
+      const utterance = await this.ttsManager.createUtterance(settings.text, settings);
       
-      // Convert speech to audio file
-      const blob = await new Promise((resolve) => {
-        utterance.onend = () => {
-          resolve(new Blob([audio], { type: 'audio/wav' }));
-        };
-        this.ttsManager.speak(utterance);
-      });
-
-      this.audioManager.downloadAudio(blob);
-      this.statusCallback('Download complete!');
+      // Create a new Audio Context for recording
+      const audioContext = new AudioContext();
+      const mediaStream = audioContext.createMediaStreamDestination();
+      
+      // Start recording
+      const mediaRecorder = new MediaRecorder(mediaStream.stream);
+      const audioChunks = [];
+      
+      mediaRecorder.ondataavailable = (event) => {
+        audioChunks.push(event.data);
+      };
+      
+      mediaRecorder.onstop = () => {
+        const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+        this.audioManager.downloadAudio(audioBlob);
+        this.statusCallback('Download complete!');
+      };
+      
+      mediaRecorder.start();
+      
+      // Speak the text
+      await this.ttsManager.speak(utterance);
+      
+      // Stop recording after speech is complete
+      setTimeout(() => {
+        mediaRecorder.stop();
+      }, 1000);
+      
     } catch (error) {
       this.statusCallback('Error preparing download: ' + error.message);
     }
