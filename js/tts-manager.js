@@ -4,6 +4,7 @@ export class TTSManager {
     this.utterance = null;
     this.voices = [];
     this.customVoices = [
+      // Standard English Voices
       {
         name: "Amazon Polly - Joanna",
         lang: "en-US",
@@ -17,6 +18,32 @@ export class TTSManager {
         gender: "male"
       },
       {
+        name: "Amazon Polly - Ivy",
+        lang: "en-US",
+        service: "polly",
+        gender: "female"
+      },
+      {
+        name: "Amazon Polly - Justin",
+        lang: "en-US",
+        service: "polly",
+        gender: "male"
+      },
+      // British English Voices
+      {
+        name: "Amazon Polly - Amy",
+        lang: "en-GB",
+        service: "polly",
+        gender: "female"
+      },
+      {
+        name: "Amazon Polly - Brian",
+        lang: "en-GB",
+        service: "polly",
+        gender: "male"
+      },
+      // Google Cloud Voices
+      {
         name: "Google Cloud TTS - Wavenet A",
         lang: "en-US",
         service: "google",
@@ -29,6 +56,19 @@ export class TTSManager {
         gender: "male"
       },
       {
+        name: "Google Cloud TTS - Wavenet C",
+        lang: "en-GB",
+        service: "google",
+        gender: "female"
+      },
+      {
+        name: "Google Cloud TTS - Wavenet D",
+        lang: "en-GB",
+        service: "google",
+        gender: "male"
+      },
+      // Azure Voices
+      {
         name: "Microsoft Azure - Jenny",
         lang: "en-US",
         service: "azure",
@@ -39,26 +79,70 @@ export class TTSManager {
         lang: "en-US",
         service: "azure",
         gender: "male"
+      },
+      {
+        name: "Microsoft Azure - Nancy",
+        lang: "en-US",
+        service: "azure",
+        gender: "female"
+      },
+      {
+        name: "Microsoft Azure - Christopher",
+        lang: "en-GB",
+        service: "azure",
+        gender: "male"
+      },
+      // Additional language voices
+      {
+        name: "Amazon Polly - Carla",
+        lang: "es-ES",
+        service: "polly",
+        gender: "female"
+      },
+      {
+        name: "Amazon Polly - Hans",
+        lang: "de-DE",
+        service: "polly",
+        gender: "male"
+      },
+      {
+        name: "Google Cloud TTS - Wavenet FR",
+        lang: "fr-FR",
+        service: "google",
+        gender: "female"
+      },
+      {
+        name: "Microsoft Azure - Xiaomei",
+        lang: "zh-CN",
+        service: "azure",
+        gender: "female"
       }
     ];
   }
 
   async init() {
-    // Wait for voices to be loaded
-    if (speechSynthesis.onvoiceschanged !== undefined) {
-      await new Promise(resolve => {
-        speechSynthesis.onvoiceschanged = resolve;
-      });
+    try {
+      // Wait for voices to be loaded
+      if (speechSynthesis.onvoiceschanged !== undefined) {
+        await new Promise(resolve => {
+          speechSynthesis.onvoiceschanged = resolve;
+        });
+      }
+      
+      // Combine built-in voices with custom voices
+      const systemVoices = this.synth.getVoices().map(voice => ({
+        ...voice,
+        service: 'system',
+        gender: voice.name.toLowerCase().includes('female') ? 'female' : 'male',
+        lang: voice.lang || 'unknown'
+      }));
+      
+      this.voices = [...systemVoices, ...this.customVoices];
+    } catch (error) {
+      console.error('Error loading voices:', error);
+      // Fallback to just custom voices if system voices fail to load
+      this.voices = [...this.customVoices];
     }
-    
-    // Combine built-in voices with custom voices
-    const systemVoices = this.synth.getVoices().map(voice => ({
-      ...voice,
-      service: 'system',
-      gender: voice.name.toLowerCase().includes('female') ? 'female' : 'male'
-    }));
-    
-    this.voices = [...systemVoices, ...this.customVoices];
   }
 
   getVoices() {

@@ -63,7 +63,8 @@ export class UIManager {
       if (!acc[service]) {
         acc[service] = {};
       }
-      const lang = voice.lang.split('-')[0];
+      // Safely handle missing lang property
+      const lang = (voice.lang || 'unknown').split('-')[0];
       if (!acc[service][lang]) {
         acc[service][lang] = [];
       }
@@ -81,7 +82,7 @@ export class UIManager {
               <optgroup label="${this.getLanguageName(lang)}">
                 ${langVoices.map(voice => `
                   <option value="${voice.name}" 
-                          data-lang="${voice.lang}"
+                          data-lang="${voice.lang || 'unknown'}"
                           data-service="${service}"
                           ${voice.default ? 'selected' : ''}>
                     ${voice.name} ${voice.default ? '(Default)' : ''}
